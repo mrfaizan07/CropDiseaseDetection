@@ -1,16 +1,30 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { useNavigate } from 'react-router-dom';
 import API from '../services/api.js';
 import Loader from '../components/Loader.jsx';
+import toast from 'react-hot-toast';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 function Admin() {
   const { user, isAuthenticated } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const [analytics, setAnalytics] = useState(null);
   const [farmers, setFarmers] = useState([]);
+  const [crops, setCrops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
+  const [farmerSearch, setFarmerSearch] = useState('');
+  const [newCrop, setNewCrop] = useState({ name: '', scientificName: '', growingSeason: '', idealTemperature: '', description: '' });
+
+  const chartColors = {
+    scans: theme === 'dark' ? '#34d399' : '#15803d',
+    diseased: theme === 'dark' ? '#f87171' : '#dc2626',
+    grid: theme === 'dark' ? 'rgba(241, 245, 243, 0.08)' : 'rgba(15, 26, 20, 0.08)',
+    tick: theme === 'dark' ? '#7d8f85' : '#5c6c62'
+  };
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -26,104 +40,232 @@ function Admin() {
 
   const fetchAdminData = async () => {
     try {
-      const [analyticsRes, farmersRes] = await Promise.all([
+      const [analyticsRes, farmersRes, cropsRes] = await Promise.all([
         API.get('/admin/analytics'),
-        API.get('/admin/farmers')
+        API.get('/admin/farmers'),
+        API.get('/crops')
       ]);
       setAnalytics(analyticsRes.data.analytics);
-      setFarmers(farmersRes.data.farmers);
-    } catch (error) {
-      console.error('Error fetching admin data:', error);
+      setFarmers(farmersRes.data.farmers || []);
+      setCrops(cropsRes.data.crops || []);
+    } catch {
+      toast.error('Failed to load admin telemetry');
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) return <Loader />;
+  const handleSearchFarmers = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await API.get(`/admin/farmers?search=${encodeURIComponent(farmerSearch)}`);
+      setFarmers(res.data.farmers || []);
+    } catch {
+      toast.error('Search failed');
+    }
+  };
+
+  const handleAddCrop = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await API.post('/crops', newCrop);
+      if (res.data?.success) {
+        setCrops((prev) => [...prev, res.data.crop]);
+        setNewCrop({ name: '', scientificName: '', growingSeason: '', idealTemperature: '', description: '' });
+        toast.success('Crop added to library');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to add crop');
+    }
+  };
+
+  const handleDeleteCrop = async (id) => {
+    try {
+      await API.delete(`/crops/${id}`);
+      setCrops((prev) => prev.filter((c) => c._id !== id));
+      toast.success('Crop deleted');
+    } catch {
+      toast.error('Could not delete crop');
+    }
+  };
+
+  if (loading) return <Loader text="Loading admin console..." />;
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '20px' }}>
-      <h1 style={{ color: '#2c5f2d' }}>Admin Dashboard</h1>
-      
-      {/* Tab Navigation */}
-      <div style={{ display: 'flex', gap: '10px', marginTop: '20px', borderBottom: '2px solid #e5e7eb' }}>
-        <button onClick={() => setActiveTab('overview')} style={{
-          padding: '10px 20px',
-          background: activeTab === 'overview' ? '#2c5f2d' : 'transparent',
-          color: activeTab === 'overview' ? 'white' : '#4a5568',
-          border: 'none',
-          borderRadius: '5px 5px 0 0',
-          cursor: 'pointer'
-        }}>Overview</button>
-        <button onClick={() => setActiveTab('farmers')} style={{
-          padding: '10px 20px',
-          background: activeTab === 'farmers' ? '#2c5f2d' : 'transparent',
-          color: activeTab === 'farmers' ? 'white' : '#4a5568',
-          border: 'none',
-          borderRadius: '5px 5px 0 0',
-          cursor: 'pointer'
-        }}>Farmers Management</button>
-      </div>
-
-      {activeTab === 'overview' && analytics && (
-        <div style={{ marginTop: '30px' }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-            gap: '20px'
-          }}>
-            <div style={{ background: '#e0f2fe', padding: '20px', borderRadius: '10px' }}>
-              <h3>Total Farmers</h3>
-              <p style={{ fontSize: '2rem', fontWeight: 'bold' }}>{analytics.totalFarmers}</p>
-            </div>
-            <div style={{ background: '#dcfce7', padding: '20px', borderRadius: '10px' }}>
-              <h3>Total Detections</h3>
-              <p style={{ fontSize: '2rem', fontWeight: 'bold' }}>{analytics.totalDetections}</p>
-            </div>
-            <div style={{ background: '#fef3c7', padding: '20px', borderRadius: '10px' }}>
-              <h3>Today's Detections</h3>
-              <p style={{ fontSize: '2rem', fontWeight: 'bold' }}>{analytics.todayDetections}</p>
-            </div>
+    <div className="fg-page">
+      <div className="fg-container fg-enter">
+        <div className="fg-section-head">
+          <div>
+            <span className="fg-eyebrow">Platform Administration</span>
+            <h1>FarmGuru Admin Console</h1>
           </div>
+        </div>
 
-          <div style={{ marginTop: '30px', background: '#f3f4f6', padding: '20px', borderRadius: '10px' }}>
-            <h3>Top Diseases</h3>
-            {analytics.topDiseases?.map((disease, idx) => (
-              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #ddd' }}>
-                <span>{disease._id}</span>
-                <span style={{ fontWeight: 'bold' }}>{disease.count} detections</span>
+        <div className="fg-tabs" role="tablist" aria-label="Admin sections" style={{ marginBlockEnd: 24 }}>
+          {[
+            { id: 'overview', label: 'Analytics Overview' },
+            { id: 'farmers', label: `Farmers (${farmers.length})` },
+            { id: 'crops', label: `Crop Library (${crops.length})` }
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`fg-tab${activeTab === t.id ? ' active' : ''}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === 'overview' && analytics && (
+          <div style={{ display: 'grid', gap: 20 }}>
+            <div className="stats-grid">
+              <div className="stat-card">
+                <div>
+                  <div className="stat-label">Total Farmers</div>
+                  <div className="stat-value total">{analytics.totalFarmers}</div>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+              <div className="stat-card">
+                <div>
+                  <div className="stat-label">Total Scans</div>
+                  <div className="stat-value total">{analytics.totalDetections}</div>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div>
+                  <div className="stat-label">Scans Today</div>
+                  <div className="stat-value healthy">{analytics.todayDetections}</div>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div>
+                  <div className="stat-label">Diseased Ratio</div>
+                  <div className="stat-value resolved">
+                    {analytics.totalDetections ? Math.round((analytics.diseasedCount / analytics.totalDetections) * 100) : 0}%
+                  </div>
+                </div>
+              </div>
+            </div>
 
-      {activeTab === 'farmers' && (
-        <div style={{ marginTop: '30px' }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: '#2c5f2d', color: 'white' }}>
-                  <th style={{ padding: '12px', textAlign: 'left' }}>Name</th>
-                  <th style={{ padding: '12px', textAlign: 'left' }}>Email</th>
-                  <th style={{ padding: '12px', textAlign: 'left' }}>Phone</th>
-                  <th style={{ padding: '12px', textAlign: 'left' }}>Joined</th>
-                </tr>
-              </thead>
-              <tbody>
-                {farmers.map((farmer) => (
-                  <tr key={farmer._id} style={{ borderBottom: '1px solid #ddd' }}>
-                    <td style={{ padding: '12px' }}>{farmer.name}</td>
-                    <td style={{ padding: '12px' }}>{farmer.email}</td>
-                    <td style={{ padding: '12px' }}>{farmer.phone || '-'}</td>
-                    <td style={{ padding: '12px' }}>{new Date(farmer.createdAt).toLocaleDateString()}</td>
-                  </tr>
+            {analytics.dailyTrend?.length > 0 && (
+              <div className="fg-card" style={{ padding: 22 }}>
+                <h2 style={{ fontSize: 'var(--text-lg)', marginBlockEnd: 16 }}>7-Day Scan Activity</h2>
+                <div style={{ blockSize: 220 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={analytics.dailyTrend}>
+                      <CartesianGrid stroke={chartColors.grid} strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="_id" tick={{ fontSize: 11, fill: chartColors.tick }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11, fill: chartColors.tick }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          background: 'var(--bg-surface)',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          color: 'var(--text-primary)'
+                        }}
+                      />
+                      <Bar dataKey="scans" name="Total Scans" fill={chartColors.scans} radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="diseased" name="Diseased" fill={chartColors.diseased} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            <div className="fg-card" style={{ padding: 22 }}>
+              <h2 style={{ fontSize: 'var(--text-lg)', marginBlockEnd: 14 }}>Top Detected Conditions</h2>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {(analytics.topDiseases || []).map((d, i) => (
+                  <div key={i} className="fg-task-row" style={{ padding: '10px 14px' }}>
+                    <strong>{d._id}</strong>
+                    <span className="fg-badge fg-badge-warn tabular">{d.count} detections</span>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {activeTab === 'farmers' && (
+          <div className="fg-card" style={{ padding: 22 }}>
+            <search>
+              <form onSubmit={handleSearchFarmers} style={{ display: 'flex', gap: 10, marginBlockEnd: 18, flexWrap: 'wrap' }}>
+                <input
+                  type="search"
+                  className="fg-input"
+                  aria-label="Search registered farmers"
+                  style={{ flex: '1 1 240px' }}
+                  placeholder="Search farmer by name, email, phone, or city..."
+                  value={farmerSearch}
+                  onChange={(e) => setFarmerSearch(e.target.value)}
+                />
+                <button type="submit" className="fg-btn fg-btn-primary">Search</button>
+              </form>
+            </search>
+            <div className="fg-table-wrap" tabIndex={0} role="region" aria-labelledby="farmers-table-cap">
+              <table className="fg-table fg-table-responsive">
+                <caption id="farmers-table-cap">Registered farmer accounts</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">Location / Size</th>
+                    <th scope="col">Joined</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {farmers.map((f) => (
+                    <tr key={f._id}>
+                      <td data-label="Name" style={{ fontWeight: 600 }}>{f.name}</td>
+                      <td data-label="Email">{f.email}</td>
+                      <td data-label="Phone" className="tabular">{f.phone || '—'}</td>
+                      <td data-label="Location / Size">{f.location?.city || 'India'}{f.farmSize ? ` · ${f.farmSize} ac` : ''}</td>
+                      <td data-label="Joined" className="tabular">{new Date(f.createdAt).toLocaleDateString('en-IN')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'crops' && (
+          <div style={{ display: 'grid', gap: 20 }}>
+            <form onSubmit={handleAddCrop} className="fg-card" style={{ padding: 22 }}>
+              <h2 style={{ fontSize: 'var(--text-lg)', marginBlockEnd: 14 }}>Add Crop to Library</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBlockEnd: 10 }}>
+                <input type="text" className="fg-input" placeholder="Crop Name *" value={newCrop.name} onChange={(e) => setNewCrop({ ...newCrop, name: e.target.value })} required />
+                <input type="text" className="fg-input" placeholder="Scientific Name" value={newCrop.scientificName} onChange={(e) => setNewCrop({ ...newCrop, scientificName: e.target.value })} />
+                <input type="text" className="fg-input" placeholder="Growing Season" value={newCrop.growingSeason} onChange={(e) => setNewCrop({ ...newCrop, growingSeason: e.target.value })} />
+                <input type="text" className="fg-input" placeholder="Ideal Temp" value={newCrop.idealTemperature} onChange={(e) => setNewCrop({ ...newCrop, idealTemperature: e.target.value })} />
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <input type="text" className="fg-input" style={{ flex: '1 1 240px' }} placeholder="Short agronomic description" value={newCrop.description} onChange={(e) => setNewCrop({ ...newCrop, description: e.target.value })} />
+                <button type="submit" className="fg-btn fg-btn-primary">Add Crop</button>
+              </div>
+            </form>
+
+            <div className="fg-card" style={{ padding: 22, display: 'grid', gap: 8 }}>
+              {crops.map((c) => (
+                <div key={c._id} className="fg-task-row" style={{ padding: 12 }}>
+                  <div>
+                    <strong>{c.name}</strong>{' '}
+                    <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>{c.growingSeason}</span>
+                  </div>
+                  <button type="button" onClick={() => handleDeleteCrop(c._id)} className="fg-btn fg-btn-danger fg-btn-sm">
+                    Delete
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

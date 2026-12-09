@@ -1,37 +1,44 @@
 import axios from 'axios';
 
+const DEFAULT_API_URL =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? 'http://localhost:5000/api'
+    : 'https://cropdiseasedetection-ve3c.onrender.com/api';
+
+export const API_BASE_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
+export const SERVER_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+
 const API = axios.create({
-  baseURL: 'https://cropdiseasedetection-ve3c.onrender.com/api',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json'
-  }
+  },
+  timeout: 65000
 });
 
-// Request interceptor to add token to every request
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    console.log(`API Request: ${config.method.toUpperCase()} ${config.url}`, config.headers);
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Response interceptor to handle errors
 API.interceptors.response.use(
-  (response) => {
-    return response;
-  },
+  (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      console.log('Unauthorized! Clearing token...');
+      const hadToken = Boolean(localStorage.getItem('token'));
       localStorage.removeItem('token');
-      window.location.href = '/login';
+      const protectedPaths = ['/dashboard', '/history', '/admin', '/profile'];
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+      if (hadToken && protectedPaths.some((p) => currentPath.startsWith(p))) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }

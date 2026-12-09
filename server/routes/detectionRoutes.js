@@ -1,36 +1,45 @@
 import express from 'express';
+import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { handleImageUpload } from '../middleware/uploadMiddleware.js';
-import { 
-  predictDiseasePublic, 
-  getDetectionHistory, 
+import {
+  predictDiseasePublic,
+  getPublicStats,
+  getDiseaseAdvisories,
+  getDetectionHistory,
   getDashboardStats,
-  getDetectionById 
+  getDetectionById,
+  updateDetectionStatus,
+  deleteDetection
 } from '../controllers/detectionController.js';
 
 const router = express.Router();
 
-// ✅ PUBLIC - No auth required (but will still get req.user if token sent)
-router.post('/predict', handleImageUpload, async (req, res, next) => {
-  // Check for token even on public route
+// Optional auth middleware for public predict endpoint
+const attachOptionalUser = async (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (token) {
     try {
-      const jwt = await import('jsonwebtoken');
-      const decoded = jwt.default.verify(token, process.env.JWT_SECRET);
-      const User = (await import('../models/User.js')).default;
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
       req.user = await User.findById(decoded.id);
-      console.log("User found on public route:", req.user?._id);
-    } catch (e) {
-      console.log("Invalid token on public route, continuing as anonymous");
+    } catch {
+      // Continue anonymously if token invalid/expired
     }
   }
   next();
-}, predictDiseasePublic);
+};
 
-// ✅ PROTECTED - These need login
+// Public endpoints
+router.get('/public-stats', getPublicStats);
+router.get('/advisories', getDiseaseAdvisories);
+router.post('/predict', handleImageUpload, attachOptionalUser, predictDiseasePublic);
+
+// Protected farmer endpoints
 router.get('/history', protect, getDetectionHistory);
 router.get('/dashboard', protect, getDashboardStats);
 router.get('/:id', protect, getDetectionById);
+router.patch('/:id/status', protect, updateDetectionStatus);
+router.delete('/:id', protect, deleteDetection);
 
 export default router;

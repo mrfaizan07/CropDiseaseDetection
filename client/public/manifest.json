@@ -1,19 +1,19 @@
 {
-  "name": "FarmGuru: Crop & Farm Assistant",
+  "name": "FarmGuru: Crop Operations & Diagnostics",
   "short_name": "FarmGuru",
-  "description": "Your ultimate AI crop disease detector, weather advisor, and mandi price tracker.",
+  "description": "Crop disease diagnostics, weather spray advisory, and mandi price tracking.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#2c5f2d",
+  "background_color": "#f5f7f5",
+  "theme_color": "#14532d",
   "icons": [
     {
-      "src": "https://placehold.co/192x192/2c5f2d/ffffff?text=FG",
+      "src": "/farmguru-logo.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "https://placehold.co/512x512/2c5f2d/ffffff?text=FG",
+      "src": "/farmguru-logo.png",
       "sizes": "512x512",
       "type": "image/png"
     }

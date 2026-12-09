@@ -1,66 +1,7 @@
-// import express from 'express';
-// import { 
-//   getFarmerResponse, 
-//   getCropPlan, 
-//   getSellingAdvice,
-//   diagnoseDisease,
-//   getGovernmentSchemes 
-// } from '../services/geminiService.js';
-
-// const router = express.Router();
-
-// // Main chat endpoint with location support
-// router.post('/chat', async (req, res) => {
-//   const { message, language = 'hi', userId, location } = req.body;
-  
-//   if (!message) {
-//     return res.status(400).json({ success: false, message: 'Message required' });
-//   }
-  
-//   const response = await getFarmerResponse(message, language, userId, location);
-//   res.json(response);
-// });
-
-// // Crop planning endpoint
-// router.post('/crop-plan', async (req, res) => {
-//   const { location, season, landSize, soilType } = req.body;
-  
-//   const result = await getCropPlan(location, season, landSize, soilType);
-//   res.json(result);
-// });
-
-// // Selling advice endpoint
-// router.post('/selling-advice', async (req, res) => {
-//   const { crop, price, location, quantity } = req.body;
-  
-//   const result = await getSellingAdvice(crop, price, location, quantity);
-//   res.json(result);
-// });
-
-// // Disease diagnosis endpoint
-// router.post('/diagnose', async (req, res) => {
-//   const { symptoms, crop, weatherConditions } = req.body;
-  
-//   const result = await diagnoseDisease(symptoms, crop, weatherConditions);
-//   res.json(result);
-// });
-
-// // Government schemes endpoint
-// router.post('/schemes', async (req, res) => {
-//   const { category, state } = req.body;
-  
-//   const result = await getGovernmentSchemes(category, state);
-//   res.json(result);
-// });
-
-// export default router;
-
-
-
 import express from 'express';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { 
- getChatbotResponse,
+import { generateAIText } from '../services/aiService.js';
+import {
+  getChatbotResponse,
   getCropPlan,
   getSellingAdvice,
   diagnoseDisease,
@@ -71,117 +12,78 @@ import {
 } from '../services/geminiService.js';
 
 const router = express.Router();
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
 
 router.post('/chat', async (req, res) => {
   const { message, language = 'hi', userId, location } = req.body;
-  
-  if (!message) {
+
+  if (!message || !message.trim()) {
     return res.status(400).json({ success: false, message: 'Message required' });
   }
-  
+
   try {
-    const response = await getChatbotResponse(message, language);
+    const response = await getChatbotResponse(message.trim(), language, { userId, location });
     res.json(response);
   } catch (error) {
     console.error('Chat error:', error);
-    res.json({ 
-      success: false, 
-      reply: language === 'hi' 
+    res.json({
+      success: false,
+      reply: language === 'hi'
         ? '🌾 क्षमा करें, सेवा उपलब्ध नहीं है। कृपया बाद में प्रयास करें।'
         : '🌾 Sorry, service unavailable. Please try again later.'
     });
   }
 });
 
-// ✅ NEW: Quick Explain endpoint - Direct Gemini call for short explanations
-
 router.post('/quick-explain', async (req, res) => {
-  const { 
-    diseaseName, 
+  const {
+    diseaseName,
     cropName,
-    symptoms, 
-    treatment, 
-    prevention, 
+    symptoms,
+    treatment,
+    prevention,
     organicRemedy,
     location,
-    language = 'en' 
+    language = 'en'
   } = req.body;
 
-  // Validation
   if (!diseaseName) {
-    return res.status(400).json({ 
-      success: false, 
-      message: 'Disease name required' 
-    });
+    return res.status(400).json({ success: false, message: 'Disease name required' });
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-
-    const prompt = `You are a warm, experienced farming advisor talking directly to a farmer. Make the explanation feel like advice from a knowledgeable neighbor, not a textbook.
+    const prompt = `You are a warm, experienced farming advisor talking directly to a farmer.
 
 FARMER'S SITUATION:
-- Crop: ${cropName || 'Unspecified crop'}
+- Crop: ${cropName || 'Crop'}
 - Location: ${location || 'Their farm'}
 - Problem: ${diseaseName}
-- Symptoms Seen: ${symptoms || 'Visual disease symptoms'}
-- Treatment Available: ${treatment || 'Chemical/Organic treatment'}
-- Prevention Methods: ${prevention || 'Preventive measures'}
+- Symptoms: ${symptoms || 'Visual disease symptoms'}
+- Treatment: ${treatment || 'Recommended treatment'}
+- Prevention: ${prevention || 'Preventive measures'}
 - Organic Option: ${organicRemedy || 'Organic remedy'}
 
-WRITE ONE CLEAN PARAGRAPH (${language === 'hi' ? 'Hindi' : 'English'}) THAT FLOWS NATURALLY:
+Write ONE clear, encouraging, natural explanation (${language === 'hi' ? 'Simple conversational Hindi in Devanagari' : 'Simple conversational English'}) in 4–5 sentences (120–180 words). Include why it happens, exact immediate spray/remedy dosage, and next-season prevention. No markdown bold/headers.`;
 
-Start by acknowledging the problem (what causes this disease, why it happened). Then give practical immediate action (exact product names, quantities, timing). Finally, mention prevention for next time and encouragement (1-2 weeks improvement expected).
-
-TONE: Like talking to a farming friend - warm, practical, encouraging. NO BULLET POINTS, NO BOLD HEADERS. Just a natural flowing explanation in 4-5 sentences.
-LANGUAGE: ${language === 'hi' 
-  ? 'Simple conversational Hindi (Devanagari) - use everyday words a farmer would understand' 
-  : 'Simple English - warm and encouraging like talking to a friend. Avoid technical jargon.'}
-LENGTH: 150-220 words (conversational, not rushed)`;
-
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    let reply = response.text();
-
-    // Clean response - preserve formatting but remove markdown
+    let reply = await generateAIText(prompt, { maxTokens: 400, temperature: 0.65, preferGemini: true });
     reply = reply
       .replace(/\*\*/g, '')
-      .replace(/\*([^\*]+)\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
       .replace(/```[\s\S]*?```/g, '')
       .trim();
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       reply,
       disease: diseaseName,
       crop: cropName
     });
-
   } catch (error) {
-    console.error('Quick explain error:', error);
-
-    // Professional fallback
     const fallback = language === 'hi'
-      ? `भाई, आपकी ${cropName || 'फसल'} में ${diseaseName} हुआ है। यह आमतौर पर नमी और गर्मी से होता है। घबराइए मत, सही इलाज से ठीक हो जाएगी।
+      ? `भाई, आपकी ${cropName || 'फसल'} में ${diseaseName} के लक्षण दिखे हैं। यह आमतौर पर मौसम की नमी और तापमान के बदलाव से बढ़ता है। घबराएं नहीं — ${treatment || 'अनुशंसित दवा का सुबह या शाम छिड़काव करें'} और संक्रमित पत्तियों को हटा दें। अगली बार रोग-रोधी किस्में लगाएं और खेत में जल निकासी सही रखें।`
+      : `Friend, your ${cropName || 'crop'} shows signs of ${diseaseName}. This commonly spreads in warm, humid conditions. Don't worry — apply ${treatment || 'the recommended fungicide/organic spray in cool morning or evening hours'} and remove heavily affected leaves. With timely care and good field drainage, you will see recovery within 1–2 weeks.`;
 
-तुरंत करना चाहिए: ${treatment ? treatment.substring(0, 150) : 'बाजार में मिलने वाली कॉपर सल्फेट या स्ट्रेप्टोमाइसिन दवा का छिड़काव करें। 10 लीटर पानी में 25 ग्राम दवा मिलाकर सुबह या शाम करें।'} 
-
-अगली बार बचने के लिए: रोग-रोधी किस्में लगाएं, फसल चक्र अपनाएं, और जलभराव से बचें।
-
-धैर्य रखें: 1-2 हफ्ते में सुधार दिखने लगेगा। नियमित निगरानी करते रहें।`
-      : `Friend, your ${cropName || 'crop'} has ${diseaseName}. This usually happens in warm, humid weather. Don't worry - proper treatment will fix it quickly.
-
-Do this immediately: ${treatment ? treatment.substring(0, 150) : 'Use Copper Sulfate or Streptomycin spray available at any agro shop. Mix 25g in 10 liters of water and spray early morning or evening.'} 
-
-Prevent next time: Grow disease-resistant varieties, practice crop rotation, and avoid waterlogging.
-
-Be patient: You\'ll see improvement in 1-2 weeks. Keep checking your plants regularly.`
-    ;
-
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       reply: fallback,
       disease: diseaseName,
       crop: cropName
@@ -189,100 +91,72 @@ Be patient: You\'ll see improvement in 1-2 weeks. Keep checking your plants regu
   }
 });
 
-// ✅ NEW: Disease Q&A endpoint
 router.post('/disease-qa', async (req, res) => {
-  const { 
-    diseaseName,
-    cropName,
-    question,
-    language = 'en'
-  } = req.body;
+  const { diseaseName, cropName, question, language = 'en', context = [] } = req.body;
 
   if (!diseaseName || !question) {
-    return res.status(400).json({ 
-      success: false, 
-      message: 'Disease and question required' 
-    });
+    return res.status(400).json({ success: false, message: 'Disease and question required' });
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const recentHistory = Array.isArray(context)
+      ? context.slice(-4).map((m) => `${m.role === 'user' ? 'Farmer' : 'Advisor'}: ${m.msg}`).join('\n')
+      : '';
 
-    const prompt = `A farmer is asking about ${diseaseName} affecting their ${cropName}. 
-They want to know: "${question}"
+    const prompt = `A farmer is asking about ${diseaseName} affecting their ${cropName || 'crop'}.
+${recentHistory ? `Recent conversation:\n${recentHistory}\n` : ''}
+Question: "${question}"
 
-Answer like a helpful farming expert - warm, practical, and direct.
-${language === 'hi' ? 'Answer in conversational Hindi (Devanagari), like talking to a friend.' : 'Answer in simple English like talking to a friend.'}
-Keep answer to 3-4 sentences maximum, practical and actionable.`;
+Answer warmly, practically, and accurately in ${language === 'hi' ? 'conversational Hindi (Devanagari)' : 'simple English'} in 3–4 concise sentences with specific actionable steps.`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    let reply = response.text().trim();
-
-    res.json({ 
-      success: true, 
-      reply 
-    });
-
+    const reply = await generateAIText(prompt, { maxTokens: 350, temperature: 0.65, preferGemini: true });
+    res.json({ success: true, reply });
   } catch (error) {
-    console.error('Disease QA error:', error);
-    res.json({ 
-      success: false, 
-      reply: language === 'hi' 
+    res.json({
+      success: false,
+      reply: language === 'hi'
         ? 'सवाल पूछने में समस्या आ रही है। कृपया फिर से कोशिश करें।'
-        : 'Sorry, having trouble answering. Please try again.'
+        : 'Sorry, having trouble answering right now. Please try again.'
     });
   }
 });
 
-// Crop planning endpoint
 router.post('/crop-plan', async (req, res) => {
-  const { location, season, landSize, soilType } = req.body;
-  
-  const result = await getCropPlan(location, season, landSize, soilType);
+  const { location, season, landSize, soilType, language = 'hi' } = req.body;
+  const result = await getCropPlan(location, season, landSize, soilType, language);
   res.json(result);
 });
 
-// Selling advice endpoint
 router.post('/selling-advice', async (req, res) => {
-  const { crop, price, location, quantity } = req.body;
-  
-  const result = await getSellingAdvice(crop, price, location, quantity);
+  const { crop, price, location, quantity, language = 'hi' } = req.body;
+  const result = await getSellingAdvice(crop, price, location, quantity, language);
   res.json(result);
 });
 
-// Disease diagnosis endpoint
 router.post('/diagnose', async (req, res) => {
-  const { symptoms, crop, weatherConditions } = req.body;
-  
-  const result = await diagnoseDisease(symptoms, crop, weatherConditions);
+  const { symptoms, crop, weatherConditions, language = 'hi' } = req.body;
+  const result = await diagnoseDisease(symptoms, crop, weatherConditions, language);
   res.json(result);
 });
 
-// Government schemes endpoint
 router.post('/schemes', async (req, res) => {
   const { category, state, language = 'hi' } = req.body;
-  
   const result = await getGovernmentSchemes(category, state, language);
   res.json(result);
 });
 
-// Government pesticides endpoint
 router.post('/pesticides', async (req, res) => {
   const { state, language = 'hi' } = req.body;
-  
   const result = await getGovernmentPesticides(state, language);
   res.json(result);
 });
 
-// Smart Crop Plan Generation
 router.post('/smart-plan', async (req, res) => {
   const { crop, location, language = 'hi' } = req.body;
   const result = await getSmartCropPlan(crop, location, language);
   res.json(result);
 });
 
-// Smart Crop Plan Follow-Up Chat
 router.post('/smart-plan-chat', async (req, res) => {
   const { question, crop, location, language = 'hi' } = req.body;
   const result = await chatWithSmartPlan(question, crop, location, language);

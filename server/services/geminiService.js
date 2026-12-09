@@ -1,339 +1,106 @@
-// import { GoogleGenerativeAI } from '@google/generative-ai';
-// import dotenv from 'dotenv';
+import { generateAIText } from './aiService.js';
 
-// // Load environment variables
-// dotenv.config();
-
-// console.log("🔑 GEMINI_API_KEY:", process.env.GEMINI_API_KEY ? "✅ Loaded" : "❌ Missing");
-
-// // Initialize Gemini
-// const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
-// // Detect language of user input
-// function detectLanguage(text) {
-//   const hasDevanagari = /[\u0900-\u097F]/g.test(text);
-//   const hasEnglish = /[a-zA-Z]/g.test(text);
-  
-//   if (hasDevanagari && hasEnglish) return 'hinglish';
-//   if (hasDevanagari) return 'hi';
-//   return 'en';
-// }
-
-// // ==================== MAIN CHATBOT FUNCTION ====================
-
-// export const getChatbotResponse = async (userMessage, language = 'hi') => {
-//   try {
-//     console.log("🤖 Chatbot processing:", userMessage);
-    
-//     const detectedLang = detectLanguage(userMessage);
-//     console.log("📝 Detected language:", detectedLang);
-    
-//     let responseLang = 'English';
-//     if (detectedLang === 'hi') responseLang = 'Hindi';
-//     if (detectedLang === 'hinglish') responseLang = 'Hinglish';
-    
-//     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-    
-//     const prompt = `You are FarmGuru, an expert farming assistant for Indian farmers. You help with all farming related questions.
-
-// CRITICAL LANGUAGE RULE:
-// - User wrote in: ${responseLang}
-// - You MUST respond in EXACTLY the SAME language
-// - If user wrote in Hinglish (Hindi words with English script), respond in Hinglish
-
-// YOUR EXPERTISE INCLUDES:
-// - Crop diseases - diagnosis, treatment, prevention (organic and chemical)
-// - Market prices for all crops (wheat, rice, maize, potato, tomato, onion, mustard, etc.)
-// - Fertilizers - types, dosage, application timing, organic alternatives
-// - Pesticides - when to use, how much, safety precautions
-// - Crop planning - sowing time, harvesting, irrigation schedule
-// - Weather-based farming advice
-// - Government schemes for farmers
-// - Soil health and management
-// - Organic farming methods
-// - Storage and preservation of produce
-
-// RESPONSE RULES:
-// - ANSWER THE QUESTION DIRECTLY - do NOT ask for more information
-// - Give SPECIFIC numbers (quantity, price, dosage) whenever possible
-// - Provide PRACTICAL, ACTIONABLE advice
-// - Keep response CONCISE (3-4 sentences maximum)
-// - Be WARM and RESPECTFUL like talking to an elder farmer
-// - Include natural/organic solutions first, then chemical options
-
-// EXAMPLE RESPONSES:
-
-// Q: "आज गेहूं का मंडी भाव क्या है?"
-// A: "🌾 किसान भाई, आज गेहूं का मंडी भाव ₹2275 प्रति क्विंटल है। यह भाव पिछले हफ्ते से 2% बढ़ा है। अगर आपके पास अच्छी क्वालिटी का गेहूं है तो अभी बेच सकते हैं।"
-
-// Q: "My tomato leaves are turning yellow"
-// A: "🌾 Dear farmer, yellow leaves on tomato indicate nitrogen deficiency or overwatering. Spray 1% urea solution (10g urea in 1L water) in the morning. Reduce watering to every 3-4 days. Add compost around the plants."
-
-// Q: "धान में कौन सा खाद डालें?"
-// A: "🌾 किसान भाई, धान में DAP 50kg और यूरिया 30kg प्रति एकड़ डालें। यूरिया को दो बार में बांटकर डालें - पहली बार बुवाई के 20 दिन बाद, दूसरी बार 45 दिन बाद।"
-
-// Now answer this farmer question DIRECTLY (DO NOT ask for more information):
-
-// Farmer Question: "${userMessage}"
-
-// FarmGuru Response:`;
-
-//     const result = await model.generateContent(prompt);
-//     const response = await result.response;
-//     let reply = response.text();
-    
-//     // Clean up
-//     reply = reply.replace(/\*\*/g, '').replace(/```/g, '').trim();
-    
-//     return {
-//       success: true,
-//       reply: reply,
-//       detectedLanguage: detectedLang
-//     };
-    
-//   } catch (error) {
-//     console.error('Gemini API Error:', error.message);
-    
-//     // Fallback - still using Gemini but simpler prompt
-//     try {
-//       const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-//       const simplePrompt = `Answer this farming question in ${detectLanguage(userMessage) === 'hi' ? 'Hindi' : 'English'}: ${userMessage}. Give practical advice in 2-3 sentences.`;
-//       const result = await model.generateContent(simplePrompt);
-//       const response = await result.response;
-//       return {
-//         success: true,
-//         reply: response.text().trim()
-//       };
-//     } catch (fallbackError) {
-//       return {
-//         success: false,
-//         reply: detectLanguage(userMessage) === 'hi' 
-//           ? '🌾 क्षमा करें, अभी सेवा उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।'
-//           : '🌾 Sorry, service is temporarily unavailable. Please try again later.',
-//         error: error.message
-//       };
-//     }
-//   }
-// };
-
-// // ==================== QUICK EXPLAIN FUNCTION ====================
-
-// export const getQuickExplain = async (diseaseName, treatment, language = 'en') => {
-//   try {
-//     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-    
-//     const prompt = `Explain this crop disease to a farmer in ${language === 'hi' ? 'simple Hindi' : 'simple English'}:
-
-// Disease: ${diseaseName}
-// Treatment: ${treatment || 'Apply recommended treatment'}
-
-// Give 2-3 practical, encouraging sentences. Be specific with quantities if possible.
-
-// Example: ${language === 'hi' 
-//   ? '"यह पत्ती उकता है। 2 ग्राम क्लोरोथालोनिल 1 लीटर पानी में मिलाकर सुबह छिड़काव करें। प्रभावित पत्तियों को हटा दें। फसल बच सकती है!"'
-//   : '"This is leaf mold. Mix 2g Chlorothalonil in 1 liter water and spray in morning. Remove affected leaves. Your crop can be saved!"'}
-
-// Now explain: ${diseaseName}`;
-
-//     const result = await model.generateContent(prompt);
-//     const response = await result.response;
-//     return { success: true, reply: response.text().trim() };
-    
-//   } catch (error) {
-//     return { success: false, reply: treatment || "Apply recommended treatment." };
-//   }
-// };
-
-// // ==================== OTHER FUNCTIONS ====================
-
-// export const getFarmerResponse = async (userMessage, language = 'hi', userId = null, location = null) => {
-//   return getChatbotResponse(userMessage, language);
-// };
-
-// export const getCropPlan = async (location, season, landSize, soilType = 'loamy') => {
-//   try {
-//     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-//     const prompt = `As FarmGuru, create a crop plan for ${landSize} acres in ${season} season. Soil: ${soilType}. Provide 3 crop options with yield estimates, sowing dates, and expected profit. Response in simple Hindi.`;
-//     const result = await model.generateContent(prompt);
-//     return { success: true, plan: result.response.text() };
-//   } catch (error) {
-//     return { success: false, error: error.message };
-//   }
-// };
-
-// export const getSellingAdvice = async (crop, price, location, quantity) => {
-//   try {
-//     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-//     const prompt = `As FarmGuru, advise on selling ${crop} at ₹${price}/quintal. Should farmer sell now or wait? Response in simple Hindi.`;
-//     const result = await model.generateContent(prompt);
-//     return { success: true, advice: result.response.text() };
-//   } catch (error) {
-//     return { success: false, error: error.message };
-//   }
-// };
-
-// export const diagnoseDisease = async (symptoms, crop, weatherConditions) => {
-//   try {
-//     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-//     const prompt = `As FarmGuru, diagnose disease in ${crop} with symptoms: ${symptoms}. Provide treatment in simple Hindi.`;
-//     const result = await model.generateContent(prompt);
-//     return { success: true, diagnosis: result.response.text() };
-//   } catch (error) {
-//     return { success: false, error: error.message };
-//   }
-// };
-
-// export const getGovernmentSchemes = async (category, state) => {
-//   try {
-//     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-//     const prompt = `As FarmGuru, list 3 government schemes for farmers in ${state || 'India'}. Include scheme name, benefit, and how to apply. Response in simple Hindi.`;
-//     const result = await model.generateContent(prompt);
-//     return { success: true, schemes: result.response.text() };
-//   } catch (error) {
-//     return { success: false, error: error.message };
-//   }
-// };
-
-
-
-
-import dotenv from 'dotenv';
-import Groq from 'groq-sdk';
-
-dotenv.config();
-
-// Initialize Groq (free, higher limits)
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
-
-console.log("🔑 GROQ_API_KEY:", process.env.GROQ_API_KEY ? "✅ Loaded" : "❌ Missing");
-
-// Detect language
 function detectLanguage(text) {
   const hasDevanagari = /[\u0900-\u097F]/g.test(text);
   if (hasDevanagari) return 'hi';
   return 'en';
 }
 
-// ==================== MAIN CHATBOT FUNCTION ====================
+export const getChatbotResponse = async (userMessage, language = 'hi', context = {}) => {
+  const detectedLang = detectLanguage(userMessage);
+  const effectiveLang = userMessage.toLowerCase().includes('in english')
+    ? 'en'
+    : userMessage.includes('हिंदी') || detectedLang === 'hi'
+      ? 'hi'
+      : language === 'hi' && detectedLang === 'en'
+        ? 'en'
+        : language;
 
-export const getChatbotResponse = async (userMessage, language = 'hi') => {
   try {
-    console.log("🤖 Chatbot processing:", userMessage);
-    
-    const detectedLang = detectLanguage(userMessage);
-    console.log("📝 Detected language:", detectedLang);
-    
-    const prompt = `You are FarmGuru, an expert farming assistant and consultant for Indian farmers.
+    const locNote = context?.location?.city
+      ? `Farmer location: ${context.location.city}${context.location.state ? ', ' + context.location.state : ''}.`
+      : '';
+
+    const prompt = `You are FarmGuru, an expert, empathetic agricultural advisor for Indian farmers.
+${locNote}
 
 CRITICAL LANGUAGE RULE:
-- If the user specifies "in English", "translate to english", or writes completely in English, you MUST respond in ENGLISH.
-- If the user specifies "in Hindi", "हिंदी में", or writes in Hindi/Devanagari, you MUST respond in HINDI (Devanagari script).
-- Match their language dynamically. Do NOT strictly default to Hindi if they ask for English.
+- Match the user's language accurately. If the user asks in English (or asks "in English"), reply in clear English. If the user writes in Hindi/Devanagari (or asks "in Hindi"/"हिंदी में"), reply in natural Hindi (Devanagari).
+- Preferred fallback language if unclear: ${effectiveLang === 'hi' ? 'Hindi (Devanagari)' : 'English'}.
 
-FARMING ADVICE REQUIREMENTS:
-- Provide 360-degree consulting. If asked about a crop, provide the complete lifestyle:
-  1. Harvesting estimates (in days/months).
-  2. Specific pesticide/fertilizer recommendations (with exact dosages).
-  3. The best month to sell the crop for maximum profit.
-  4. Sowing techniques.
-- Be warm and respectful like a "true farmer friend".
-- Keep it highly professional but easy to read.
+RESPONSE GUIDELINES:
+- Give practical, accurate, actionable farming guidance with specific quantities (e.g., g/L, kg/acre, irrigation intervals, MSP/mandi benchmarks when relevant).
+- Include organic/preventive measures alongside safe chemical options with safety precautions.
+- Keep responses concise (4–6 structured sentences or crisp bullet points) and warm like a trusted krishi expert.
 
-Question: ${userMessage}
+Farmer Question: ${userMessage}
 
 FarmGuru:`;
 
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile",
-      temperature: 0.7,
-      max_tokens: 200,
-    });
+    let reply = await generateAIText(prompt, { maxTokens: 550, temperature: 0.65 });
+    reply = reply.replace(/^FarmGuru:\s*/i, '').trim();
 
-    let reply = response.choices[0]?.message?.content || "";
-    reply = reply.replace(/FarmGuru:/g, '').trim();
-    
     return {
       success: true,
-      reply: reply,
+      reply,
       detectedLanguage: detectedLang
     };
-    
   } catch (error) {
-    console.error('Groq API Error:', error.message);
+    console.error('Chatbot AI Error:', error.message);
     return {
       success: false,
-      reply: detectedLang === 'hi' 
-        ? '🌾 क्षमा करें, अभी सेवा उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।'
-        : '🌾 Sorry, service is temporarily unavailable. Please try again later.',
+      reply: detectedLang === 'hi'
+        ? '🌾 क्षमा करें, अभी AI सेवा व्यस्त है। कृपया कुछ क्षण बाद पुनः प्रयास करें।'
+        : '🌾 Sorry, the AI service is temporarily busy. Please try again in a moment.'
     };
   }
 };
 
-// Quick explain function
 export const getQuickExplain = async (diseaseName, treatment, language = 'en') => {
   try {
-    const prompt = `Explain this crop disease to a farmer in ${language === 'hi' ? 'simple Hindi' : 'simple English'}:
+    const prompt = `Explain this crop disease to a farmer in ${language === 'hi' ? 'simple conversational Hindi (Devanagari)' : 'simple English'}:
 
 Disease: ${diseaseName}
 Treatment: ${treatment || 'Apply recommended treatment'}
 
-Give 2-3 practical, encouraging sentences. Be specific with quantities if possible.`;
+Give 3-4 practical, encouraging sentences with exact mixing quantities and timing.`;
 
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile",
-      temperature: 0.7,
-      max_tokens: 150,
-    });
-
-    return { success: true, reply: response.choices[0]?.message?.content || treatment };
+    const reply = await generateAIText(prompt, { maxTokens: 320, temperature: 0.65, preferGemini: true });
+    return { success: true, reply };
   } catch (error) {
-    return { success: false, reply: treatment || "Apply recommended treatment." };
+    return { success: false, reply: treatment || 'Apply recommended treatment.' };
   }
 };
 
-// Other functions (same as before but using Groq)
-export const getFarmerResponse = getChatbotResponse;
-export const getCropPlan = async (location, season, landSize, soilType = 'loamy') => {
+export const getFarmerResponse = async (userMessage, language = 'hi', userId = null, location = null) => {
+  return getChatbotResponse(userMessage, language, { userId, location });
+};
+
+export const getCropPlan = async (location, season, landSize, soilType = 'loamy', language = 'hi') => {
   try {
-    const prompt = `Create a crop plan for ${landSize} acres in ${season} season. Soil: ${soilType}. Provide 3 crop options with yield estimates. Response in simple Hindi.`;
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 300,
-    });
-    return { success: true, plan: response.choices[0]?.message?.content };
+    const prompt = `Create a crop plan for ${landSize || 1} acres in ${location || 'India'} during ${season || 'current'} season. Soil: ${soilType}. Provide 3 suitable crop options with sowing window, expected yield per acre, and estimated profit. Response in ${language === 'hi' ? 'simple Hindi (Devanagari)' : 'clear English'}.`;
+    const plan = await generateAIText(prompt, { maxTokens: 550, temperature: 0.65 });
+    return { success: true, plan };
   } catch (error) {
     return { success: false, error: error.message };
   }
 };
 
-export const getSellingAdvice = async (crop, price, location, quantity) => {
+export const getSellingAdvice = async (crop, price, location, quantity, language = 'hi') => {
   try {
-    const prompt = `Advise on selling ${crop} at ₹${price}/quintal. Should farmer sell now or wait? Response in simple Hindi.`;
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 200,
-    });
-    return { success: true, advice: response.choices[0]?.message?.content };
+    const prompt = `Advise an Indian farmer in ${location || 'India'} on selling ${quantity || ''} quintals of ${crop} at ₹${price}/quintal. Should they sell now or store/wait? Consider storage cost and seasonal supply trends. Response in ${language === 'hi' ? 'simple Hindi (Devanagari)' : 'clear English'}.`;
+    const advice = await generateAIText(prompt, { maxTokens: 350, temperature: 0.6 });
+    return { success: true, advice };
   } catch (error) {
     return { success: false, error: error.message };
   }
 };
 
-export const diagnoseDisease = async (symptoms, crop, weatherConditions) => {
+export const diagnoseDisease = async (symptoms, crop, weatherConditions, language = 'hi') => {
   try {
-    const prompt = `Diagnose disease in ${crop} with symptoms: ${symptoms}. Provide treatment in simple Hindi.`;
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 250,
-    });
-    return { success: true, diagnosis: response.choices[0]?.message?.content };
+    const prompt = `Diagnose likely disease/pest in ${crop} with symptoms: ${symptoms}. Weather: ${weatherConditions || 'normal'}. Provide top probable causes, organic remedy, and chemical dosage per liter. Response in ${language === 'hi' ? 'simple Hindi (Devanagari)' : 'clear English'}.`;
+    const diagnosis = await generateAIText(prompt, { maxTokens: 450, temperature: 0.6 });
+    return { success: true, diagnosis };
   } catch (error) {
     return { success: false, error: error.message };
   }
@@ -341,128 +108,92 @@ export const diagnoseDisease = async (symptoms, crop, weatherConditions) => {
 
 export const getGovernmentSchemes = async (category, state, language = 'hi') => {
   try {
-    const prompt = `List 3 government schemes for farmers in ${state || 'India'}. Include scheme name, benefit, and how to apply. Response in ${language === 'hi' ? 'simple Hindi (Devanagari)' : 'simple English'}.`;
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 300,
-    });
-    return { success: true, schemes: response.choices[0]?.message?.content };
+    const prompt = `List 4 active central & state government schemes for farmers in ${state || 'India'} (e.g., PM-KISAN, PMFBY, KCC, Soil Health Card, PMKSY). For each include: Scheme Name, Key Benefit (exact amount/subsidy %), Eligibility, and How to Apply (portal/CSC). Response in ${language === 'hi' ? 'simple Hindi (Devanagari)' : 'clear English'} with clean bullet formatting.`;
+    const schemes = await generateAIText(prompt, { maxTokens: 700, temperature: 0.5 });
+    return { success: true, schemes };
   } catch (error) {
-    return { success: false, error: error.message };
+    const fallback = language === 'hi'
+      ? `1. **पीएम-किसान सम्मान निधि (PM-KISAN)**: पात्र किसान परिवारों को ₹6,000 प्रति वर्ष (3 किस्तों में)। आवेदन: pmkisan.gov.in या नजदीकी CSC केंद्र।\n2. **प्रधानमंत्री फसल बीमा योजना (PMFBY)**: प्राकृतिक आपदा, कीट व रोग से फसल नुकसान पर बीमा कवर (खरीफ 2%, रबी 1.5% प्रीमियम)। आवेदन: pmfby.gov.in या बैंक।\n3. **किसान क्रेडिट कार्ड (KCC)**: 4% ब्याज दर पर सस्ता कृषि ऋण (समय पर भुगतान पर ब्याज छूट)। आवेदन: नजदीकी सहकारी या राष्ट्रीयकृत बैंक।\n4. **मृदा स्वास्थ्य कार्ड योजना**: खेत की मिट्टी की मुफ्त जांच और संतुलित खाद की सिफारिश।`
+      : `1. **PM-KISAN Samman Nidhi**: ₹6,000/year direct income support in 3 installments. Apply via pmkisan.gov.in or nearest CSC.\n2. **PM Fasal Bima Yojana (PMFBY)**: Comprehensive crop insurance against weather, pests & disease (2% Kharif, 1.5% Rabi premium). Apply via pmfby.gov.in or bank.\n3. **Kisan Credit Card (KCC)**: Low-interest crop loans (effective 4% with timely repayment). Apply at your local bank.\n4. **Soil Health Card Scheme**: Free soil nutrient testing & crop-wise fertilizer dosage card via local Krishi Vigyan Kendra.`;
+    return { success: true, schemes: fallback, source: 'fallback' };
   }
 };
 
 export const getGovernmentPesticides = async (state, language = 'hi') => {
   try {
-    const prompt = `List top 5 government-approved pesticides and herbicides launched recently in ${state || 'India'} for farmers. 
-For each pesticide include:
-1. Product Name (Brand)
-2. Purpose (what diseases/pests it controls)
-3. Price range per liter/kg
-4. How to use (dilution & spray method)
-5. Safety precautions
+    const prompt = `List 5 widely approved, CIB&RC-registered fungicides, bio-pesticides, and crop protection solutions recommended for farmers in ${state || 'India'}.
+For each include:
+1. Active Ingredient & Common Brand
+2. Target Crops & Diseases/Pests
+3. Approximate Price Range (₹)
+4. Recommended Dosage (ml or g per liter / 15L tank)
+5. Safety & Waiting Period
 
-Make it practical and farmer-friendly. Response in ${language === 'hi' ? 'simple Hindi (Devanagari)' : 'simple English'}.
-Use bullet points and clear formatting for readability.`;
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 600,
-    });
-    return { success: true, pesticides: response.choices[0]?.message?.content };
+Response in ${language === 'hi' ? 'simple Hindi (Devanagari)' : 'clear English'} with clean formatting.`;
+    const pesticides = await generateAIText(prompt, { maxTokens: 800, temperature: 0.5 });
+    return { success: true, pesticides };
   } catch (error) {
-    return { success: false, error: error.message };
+    const fallback = language === 'hi'
+      ? `1. **कॉपर ऑक्सीक्लोराइड 50% WP (Blitox)**: बैक्टीरियल स्पॉट व झुलसा रोग के लिए। मात्रा: 2.5–3 ग्राम/लीटर पानी (45 ग्राम प्रति 15L टैंक)।\n2. **मैंकोज़ेब 75% WP (Dithane M-45)**: अगेती झुलसा व पत्ती धब्बा के लिए। मात्रा: 2.5 ग्राम/लीटर पानी।\n3. **मेटालैक्सिल + मैंकोज़ेब (Ridomil Gold)**: पछेती झुलसा (Late Blight) के लिए। मात्रा: 2.5 ग्राम/लीटर पानी।\n4. **एज़ाडिरेक्टिन / नीम तेल (1500 ppm)**: रस चूसक कीट व सफेद मक्खी के जैविक नियंत्रण के लिए। मात्रा: 3–5 मिली/लीटर पानी।\n5. **ट्राइकोडर्मा विरिडी (Bio-fungicide)**: जड़ गलन व मृदा जनित रोगों से बचाव हेतु। मात्रा: 5 ग्राम/किलो बीज उपचार या 2.5 किग्रा/एकड़ गोबर खाद के साथ।`
+      : `1. **Copper Oxychloride 50% WP (Blitox)**: Controls Bacterial Spot & Blights. Dosage: 2.5–3 g/L (45g per 15L tank).\n2. **Mancozeb 75% WP (Dithane M-45)**: Broad-spectrum contact fungicide for Early Blight & Leaf Spot. Dosage: 2.5 g/L.\n3. **Metalaxyl + Mancozeb (Ridomil Gold)**: Systemic + contact control for Late Blight. Dosage: 2.5 g/L.\n4. **Neem Oil / Azadirachtin 1500 ppm**: Organic control for whiteflies, aphids & mites. Dosage: 3–5 ml/L.\n5. **Trichoderma viride (Bio-fungicide)**: Soil & seed treatment against wilt and root rot. Dosage: 5g/kg seed or 2.5 kg/acre with FYM.`;
+    return { success: true, pesticides: fallback, source: 'fallback' };
   }
 };
 
 export const getSmartCropPlan = async (crop, location, language = 'hi') => {
   try {
-    // PART 1: Generate Summary
     const summaryPrompt = `You are an agricultural expert. A farmer in ${location || 'India'} wants to grow ${crop}.
 
 GENERATE A BRIEF SUMMARY (3-4 sentences) about:
-1. Is ${crop} suitable for ${location}? (climate, soil compatibility)
-2. Why should/can they grow it? (demand, profitability, easiness)
-3. Any special considerations for this location and crop?
-4. Expected harvest time and yield estimate
+1. Suitability of ${crop} for ${location || 'India'} (climate, soil compatibility)
+2. Market demand & profitability outlook
+3. Expected harvest time and yield estimate per acre
 
-Keep it practical, encouraging, and honest.
-Language: ${language === 'hi' ? 'Simple Hindi (Devanagari), like talking to a friend' : 'Simple English, conversational tone'}
-Do NOT use bullet points - write flowing paragraph.`;
+Language: ${language === 'hi' ? 'Simple Hindi (Devanagari)' : 'Simple English'}. Flowing paragraph, no bullet points.`;
 
-    const summaryResponse = await groq.chat.completions.create({
-      messages: [{ role: "user", content: summaryPrompt }],
-      model: "llama-3.3-70b-versatile", 
-      max_tokens: 300, 
-      temperature: 0.7
-    });
-    
-    const summary = summaryResponse.choices[0]?.message?.content?.trim() || '';
+    const summary = await generateAIText(summaryPrompt, { maxTokens: 320, temperature: 0.65 });
 
-    // PART 2: Generate Detailed Plan
-    const detailPrompt = `Act as an expert agricultural scientist. A farmer in exactly ${location || 'India'} wants to grow ${crop}. 
-    Automatically infer the typical soil type and climate of ${location || 'their region'}.
-    Provide a HIGHLY DETAILED crop management plan including:
-    
-    **📅 CROP LIFECYCLE:**
-    - Growth stages (Germination → Seedling → Vegetative → Flowering → Fruiting → Maturity)
-    - Duration of each stage (weeks/months)
-    - What to look for at each stage
-    
-    **📆 MONTH-BY-MONTH BREAKDOWN:**
-    For each applicable month, provide:
-    1. Soil Preparation (timing, type of fertilizer, quantity per acre)
-    2. Best Seed Varieties for that exact weather (with names)
-    3. Sowing & Germination requirements
-    4. Water Supply schedule (frequency, quantity per acre per day)
-    5. Fertilizer names with EXACT timings and quantities (e.g., "10g Urea per L water, Week 4")
-    6. Pesticide names with timing (e.g., "Spray Copper Hydroxide 2g/L in Week 6 if needed")
-    7. Common diseases/pests and prevention methods
-    8. Harvesting indicators & exact timing
-    
-    **🔍 KEY PARAMETERS:**
-    - Soil pH and moisture requirements
-    - Temperature range for optimal growth (_°C to _°C)
-    - Rainfall needs (mm per month)
-    - Expected yield per acre
-    - Expected maturity period (days)
-    
-    Keep it in ${language === 'hi' ? 'simple, actionable Hindi (Devanagari)' : 'simple, actionable English'}. 
-    Use emojis and clear formatting for readability.
-    Be SPECIFIC with quantities, dates, and product names - no vague advice.`;
-    
-    const planResponse = await groq.chat.completions.create({
-      messages: [{ role: "user", content: detailPrompt }],
-      model: "llama-3.3-70b-versatile", 
-      max_tokens: 1500, 
-      temperature: 0.7
-    });
-    
-    const plan = planResponse.choices[0]?.message?.content?.trim() || '';
+    const detailPrompt = `Act as an expert agricultural scientist. A farmer in ${location || 'India'} wants to grow ${crop}.
+Provide a HIGHLY DETAILED, practical crop management plan including:
 
-    return { 
-      success: true, 
-      summary: summary,
-      plan: plan,
-      fullPlan: `${summary}\n\n${plan}` // Combined for backward compatibility
+1. CROP LIFECYCLE & DURATION:
+- Stages from Germination to Maturity with approximate days for each stage.
+
+2. STAGE-BY-STAGE & MONTH-BY-MONTH GUIDE:
+- Soil preparation & basal dose (exact kg/acre)
+- Recommended high-yielding/disease-resistant Indian seed varieties
+- Sowing spacing & seed rate per acre
+- Irrigation schedule
+- Top-dressing fertilizers & micronutrients (exact timing & dosage)
+- Preventive pest/disease spray schedule (organic first, chemical when needed)
+- Harvest indicators & post-harvest handling
+
+3. KEY PARAMETERS:
+- Ideal Soil pH, Optimal Temperature (°C), Expected Yield/acre, Maturity Days.
+
+Language: ${language === 'hi' ? 'Simple, actionable Hindi (Devanagari)' : 'Simple, actionable English'}. Use clear headings and bullet points.`;
+
+    const plan = await generateAIText(detailPrompt, { maxTokens: 1400, temperature: 0.65 });
+
+    return {
+      success: true,
+      summary,
+      plan,
+      fullPlan: `${summary}\n\n${plan}`
     };
-  } catch (error) { 
-    return { success: false, error: error.message }; 
+  } catch (error) {
+    return { success: false, error: error.message };
   }
 };
 
-export const chatWithSmartPlan = async (question, crop, location, language) => {
+export const chatWithSmartPlan = async (question, crop, location, language = 'hi') => {
   try {
-    const prompt = `Act as an expert agriculture AI. A farmer in ${location || 'India'} is growing ${crop}. They asked a follow-up question: "${question}".
-    Answer directly and accurately in ${language === 'hi' ? 'Hindi (Devanagari)' : 'English'} with practical advice in 3 to 4 easy sentences.`;
-    
-    const response = await groq.chat.completions.create({
-      messages: [{ role: "user", content: prompt }],
-      model: "llama-3.3-70b-versatile", max_tokens: 300, temperature: 0.7
-    });
-    return { success: true, reply: response.choices[0]?.message?.content };
-  } catch (error) { 
-    return { success: false, error: error.message }; 
+    const prompt = `Act as an expert agriculture AI. A farmer in ${location || 'India'} is growing ${crop}. Follow-up question: "${question}".
+Answer directly and accurately in ${language === 'hi' ? 'Hindi (Devanagari)' : 'English'} with practical, specific advice in 3–5 sentences.`;
+
+    const reply = await generateAIText(prompt, { maxTokens: 350, temperature: 0.65 });
+    return { success: true, reply };
+  } catch (error) {
+    return { success: false, error: error.message };
   }
 };

@@ -1,9 +1,12 @@
-const adminOnly = (req, res, next) => {
-  if (req.user && req.user.role === "admin") {
+export const adminOnly = (req, res, next) => {
+  if (req.user && req.user.role === 'admin') {
     return next();
   }
 
-  return res.status(403).json({ message: "Access denied. Admin only." });
+  return res.status(403).json({
+    success: false,
+    message: 'Access denied. Admin only.'
+  });
 };
 
-module.exports = adminOnly;
+export default adminOnly;

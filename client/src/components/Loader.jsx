@@ -1,24 +1,12 @@
-function Loader() {
+import { LeafIcon } from './Icons.jsx';
+
+function Loader({ text = 'Loading data...' }) {
   return (
-    <div style={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      height: '200px'
-    }}>
-      <div style={{
-        width: '50px',
-        height: '50px',
-        border: '5px solid #e5e7eb',
-        borderTopColor: '#2c5f2d',
-        borderRadius: '50%',
-        animation: 'spin 1s linear infinite'
-      }} />
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+    <div className="fg-loader" role="status" aria-live="polite">
+      <div className="fg-loader-emblem">
+        <LeafIcon size={24} />
+      </div>
+      <p className="fg-loader-text">{text}</p>
     </div>
   );
 }

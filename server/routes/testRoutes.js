@@ -1,13 +1,14 @@
-const express = require("express");
+import express from 'express';
+import { protect } from '../middleware/authMiddleware.js';
+
 const router = express.Router();
 
-const protect = require("../middleware/authMiddleware");
-
-router.get("/protected", protect, (req, res) => {
+router.get('/protected', protect, (req, res) => {
   res.json({
-    message: "Protected Route Working ✅",
-    user: req.user,
+    success: true,
+    message: 'Protected Route Working',
+    user: req.user
   });
 });
 
-module.exports = router;
+export default router;

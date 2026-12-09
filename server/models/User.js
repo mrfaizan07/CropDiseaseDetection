@@ -1,15 +1,3 @@
-// const mongoose = require("mongoose");
-
-// const userSchema = new mongoose.Schema({
-//   name: String,
-//   email: { type: String, unique: true },
-//   password: String,
-//   role: { type: String, default: "user" }
-// }, { timestamps: true });
-
-// module.exports = mongoose.model("User", userSchema);
-
-
 import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema({
@@ -22,7 +10,8 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Please provide email'],
     unique: true,
-    lowercase: true
+    lowercase: true,
+    trim: true
   },
   password: {
     type: String,
@@ -49,6 +38,28 @@ const userSchema = new mongoose.Schema({
   farmSize: {
     type: Number,
     default: 0
+  },
+  soilType: {
+    type: String,
+    enum: ['loamy', 'clay', 'sandy', 'alluvial', 'black', 'red', ''],
+    default: ''
+  },
+  primaryCrops: {
+    type: [String],
+    default: []
+  },
+  preferredLanguage: {
+    type: String,
+    enum: ['en', 'hi'],
+    default: 'en'
+  },
+  resetPasswordToken: {
+    type: String,
+    select: false
+  },
+  resetPasswordExpire: {
+    type: Date,
+    select: false
   },
   createdAt: {
     type: Date,

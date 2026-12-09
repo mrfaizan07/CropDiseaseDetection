@@ -1,24 +1,20 @@
-const express = require("express");
-const router = express.Router();
-
-const protect = require("../middleware/authMiddleware");
-const upload = require("../middleware/uploadMiddleware");
-const adminOnly = require("../middleware/adminMiddleware");
-
-const {
+import express from 'express';
+import { protect, adminOnly } from '../middleware/authMiddleware.js';
+import { upload } from '../config/fileStorage.js';
+import {
   createCrop,
   getAllCrops,
-} = require("../controllers/cropController");
+  getSingleCrop,
+  updateCrop,
+  deleteCrop
+} from '../controllers/cropController.js';
 
-// DEBUG
-console.log("protect:", typeof protect);
-console.log("adminOnly:", typeof adminOnly);
-console.log("createCrop:", typeof createCrop);
+const router = express.Router();
 
-// Create crop (Admin only)
-router.post("/", protect, adminOnly, upload.single("image"), createCrop);
+router.get('/', getAllCrops);
+router.get('/:id', getSingleCrop);
+router.post('/', protect, adminOnly, upload.single('image'), createCrop);
+router.put('/:id', protect, adminOnly, upload.single('image'), updateCrop);
+router.delete('/:id', protect, adminOnly, deleteCrop);
 
-// Get all crops
-router.get("/", getAllCrops);
-
-module.exports = router;
+export default router;

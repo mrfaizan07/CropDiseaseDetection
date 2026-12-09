@@ -1,13 +1,15 @@
 
 import sys
 if hasattr(sys.stdout, 'reconfigure'):
-    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stdout.reconfigure(encoding='utf-8', line_buffering=True)
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import tensorflow as tf
 from tensorflow.keras.models import load_model
 import numpy as np
+from PIL import Image
+import io
 import json
 import os
 import cv2
@@ -220,34 +222,22 @@ def validate_with_model_only(prediction_result):
     predicted_class = prediction_result['className']
     confidence = prediction_result['confidence']
     top_3 = prediction_result['top3']
-    
+
     print("\n📋 Model-Only Validation (LLM unavailable)")
-    
-    # Check 1: Is top prediction from supported crop?
+
     is_supported = is_supported_crop_class(predicted_class)
     print(f"  Top Prediction: {predicted_class} ({confidence}%)")
-    
-    # Check 2: Confidence threshold
-    is_confident = confidence > 20
-    print(f"  Confidence: {confidence}% {'✅ (>20%)' if is_confident else '❌ (need >20%)'}")
-    
-    # Check 3: All top 3 predictions must be supported crops
-    supported_in_top3 = sum(1 for item in top_3 if is_supported_crop_class(item['class'])) 
-    all_top3_supported = supported_in_top3 == 3
-    print(f"  Top 3 Predictions: {supported_in_top3}/3 are supported")
-    
-    is_valid = is_supported and is_confident and all_top3_supported
-    
-    if not is_valid:
-        if not is_supported:
-            print(f"  ❌ Top prediction is NOT from supported crops")
-        if not is_confident:
-            print(f"  ❌ Confidence too low (need >20%)")
-        if not all_top3_supported:
-            print(f"  ❌ Not all top 3 predictions are supported crops")
-    
+
+    is_confident = confidence >= 25
+    print(f"  Confidence: {confidence}% {'✅ (>=25%)' if is_confident else '❌ (need >=25%)'}")
+
+    supported_in_top3 = sum(1 for item in top_3 if is_supported_crop_class(item['class']))
+    top3_ok = confidence >= 55 or supported_in_top3 >= 2
+    print(f"  Top 3 Predictions: {supported_in_top3}/3 supported")
+
+    is_valid = is_supported and is_confident and top3_ok
     print(f"  Model-Only Result: {'✅ ACCEPT' if is_valid else '❌ REJECT'}\n")
-    
+
     return is_valid
 
 def is_supported_crop_class(class_name):
@@ -275,12 +265,13 @@ def preprocess_image(image_bytes):
         nparr = np.frombuffer(image_bytes, np.uint8)
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
-        if img is None:
-            print("❌ OpenCV failed to read image")
-            return None
-
-        img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        img = cv2.resize(img, (224, 224))
+        if img is not None:
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+            img = cv2.resize(img, (224, 224))
+        else:
+            pil_img = Image.open(io.BytesIO(image_bytes)).convert('RGB')
+            pil_img = pil_img.resize((224, 224))
+            img = np.array(pil_img)
 
         img = np.expand_dims(img, axis=0) / 255.0
 
@@ -312,17 +303,19 @@ def get_disease_prediction(image_bytes):
 
         top_3 = [
             {
-                "class": classes[i],
+                "class": classes[i] if i < len(classes) else f"Class_{i}",
                 "confidence": float(preds[0][i] * 100)
             }
             for i in top_3_idx
         ]
 
+        predicted_label = classes[idx] if idx < len(classes) else f"Class_{idx}"
+
         return {
-            "className": classes[idx],
+            "className": predicted_label,
             "confidence": round(confidence, 2),
             "top3": top_3,
-            "isHealthy": "healthy" in classes[idx].lower()
+            "isHealthy": "healthy" in predicted_label.lower()
         }
 
     except Exception as e:
@@ -462,6 +455,7 @@ def health():
 
 # ==================== RUN ====================
 if __name__ == "__main__":
+    get_model()
     port = int(os.environ.get('PORT', 5001))
     print(f"🚀 Server running on port {port}")
     app.run(host="0.0.0.0", port=port, debug=False)

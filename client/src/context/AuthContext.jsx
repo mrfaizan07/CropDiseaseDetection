@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
@@ -23,8 +24,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await getCurrentUser();
       setUser(res.user);
-    } catch (error) {
-      console.error('Error loading user:', error);
+    } catch {
       localStorage.removeItem('token');
       setToken(null);
       setUser(null);
@@ -36,36 +36,35 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const res = await loginUser(email, password);
-      const { token, user } = res;
-      
-      localStorage.setItem('token', token);
-      setToken(token);
-      setUser(user);
-      
-      toast.success(`Welcome back, ${user.name}!`);
+      const { token: newToken, user: loggedUser } = res;
+      localStorage.setItem('token', newToken);
+      setToken(newToken);
+      setUser(loggedUser);
+      toast.success(`Welcome back, ${loggedUser.name}!`);
       return { success: true };
     } catch (error) {
-      console.error('Login error:', error);
-      toast.error(error.response?.data?.message || 'Login failed');
-      return { success: false, error: error.response?.data?.message };
+      const msg = error.response?.data?.message || 'Login failed';
+      toast.error(msg);
+      return { success: false, error: msg };
     }
   };
 
-  const register = async (name, email, password, phone) => {
+  const register = async (nameOrPayload, email, password, phone) => {
     try {
-      const res = await registerUser(name, email, password, phone);
-      const { token, user } = res;
-      
-      localStorage.setItem('token', token);
-      setToken(token);
-      setUser(user);
-      
-      toast.success(`Welcome, ${name}! Registration successful.`);
+      const payload = typeof nameOrPayload === 'object'
+        ? nameOrPayload
+        : { name: nameOrPayload, email, password, phone };
+      const res = await registerUser(payload);
+      const { token: newToken, user: newUser } = res;
+      localStorage.setItem('token', newToken);
+      setToken(newToken);
+      setUser(newUser);
+      toast.success(`Welcome to FarmGuru, ${newUser.name}!`);
       return { success: true };
     } catch (error) {
-      console.error('Registration error:', error);
-      toast.error(error.response?.data?.message || 'Registration failed');
-      return { success: false, error: error.response?.data?.message };
+      const msg = error.response?.data?.message || 'Registration failed';
+      toast.error(msg);
+      return { success: false, error: msg };
     }
   };
 
@@ -73,7 +72,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
-    toast.success('Logged out successfully');
+    toast.success('Signed out safely');
   };
 
   const updateUser = (updatedUser) => {
@@ -84,11 +83,12 @@ export const AuthProvider = ({ children }) => {
     user,
     token,
     loading,
-    isAuthenticated: !!user && !!token,
+    isAuthenticated: Boolean(user && token),
     login,
     register,
     logout,
-    updateUser
+    updateUser,
+    refreshUser: loadUser
   };
 
   return (
